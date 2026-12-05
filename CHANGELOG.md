@@ -21,10 +21,15 @@
 - `bili me fav-sort-videos <收藏夹> <BV>... --after <BV> | --top`：把视频按给定顺序排到最前或某个视频后面，不改变收藏时间。
 - 以上写操作都支持 `--dry-run`，走 `favorite` 本地限流与审计。BV 号按 aid 去重（`bv1…` 和 `BV1…` 算同一个），无效的 BV 号返回 `invalid_argument`。
 - 已知限制：写操作只看 B 站返回成功，不读回确认（B 站对格式不对的排序、不在收藏夹里的视频也可能返回成功）；一次批量复制 / 移动在本地限流里算 1 次；收藏夹相关的 B 站错误码还没有单独映射，统一是 `api_error`。
+- `bili feed inbox --keep-unread`（MCP `inbox` 的 `keep_unread`）：只看不清，回复、@、赞的未读数保持不变。`bili feed replies / mentions / likes` 新增 `--mark-read`。输出都带 `marked_read`。
+
+### Changed
+- `bili feed replies / mentions / likes` 默认不再清未读数。B 站在请求列表第一页且不带游标时清零，现在第一页改用一个未来时间的游标去读，拿到的还是最新那页；要像网页上点开那样清零，加 `--mark-read`。这种读法下回复和 @ 拿不到 `last_view_at`，`is_new` 改按未读数标最新的 N 条。`bili feed inbox` 默认行为不变，仍会清零。
 
 ### Fixed
 - 收藏夹参数既是某个收藏夹的 ID、又是另一个收藏夹的名称时报 `invalid_argument`，不再默默取第一个；`fav-create` 也不接受和已有收藏夹 ID 相同的名称。
 - `bili me favs` / `bili video fav` 的 `default` 判断：B 站用 `attr` 的第 2 位标记非默认收藏夹（第 1 位是私密），原来按 `attr == 0` 判断，私密的默认收藏夹（`attr` 1）被认成普通收藏夹。
+- `bili feed inbox` 的说明原来写读取后所有消息都会被标为已读，实际只清回复、@、赞；系统通知和私信在 inbox 里一直是只读不清。
 
 ## [1.4.0] - 2026-11-14
 

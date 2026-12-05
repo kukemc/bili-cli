@@ -75,9 +75,9 @@ def build_server():
         return call(["auth", "status", "--wait", str(seconds)], timeout=seconds + 30)
 
     # ---- reading
-    @server.tool(annotations=read, description="新消息收件箱：未读数 + 新的回复、@、赞、系统通知、未读私信。每条回复附带 reply_with。读取后 B 站会标为已读。")
-    def inbox(limit: int = 5) -> dict:
-        return call(["feed", "inbox", "--limit", str(limit)])
+    @server.tool(annotations=read, description="新消息收件箱：未读数 + 新的回复、@、赞、系统通知、未读私信。每条回复附带 reply_with。读取后 B 站会把回复、@、赞标为已读；keep_unread=true 只看不清。")
+    def inbox(limit: int = 5, keep_unread: bool = False) -> dict:
+        return call(["feed", "inbox", "--limit", str(limit), *(["--keep-unread"] if keep_unread else [])])
 
     @server.tool(annotations=read, description="看懂一个视频（BV 号 / av 号 / 链接）：信息、AI 总结、字幕或转写全文、章节、热评、弹幕高能时刻、画面总览图路径（每帧下方附观众对这个画面的弹幕反应）。")
     def watch_video(video: str, frames: int = 9, comments: int = 5, max_chars: int = 6000, record: bool = False) -> dict:
