@@ -7,6 +7,7 @@ never has to work out comment-area IDs, root and parent itself.
 from __future__ import annotations
 
 import re
+import time
 from typing import Any, Awaitable, Callable, Optional
 
 import typer
@@ -21,6 +22,11 @@ app = typer.Typer(help="首页推荐、关注动态、消息通知（未读数�
 
 CURSOR_OPT = typer.Option(None, "--cursor", help="翻页游标，取上一页返回的 next_cursor。")
 LIMIT_OPT = typer.Option(20, "--limit", min=1, max=100, help="最多返回的条数（会自动翻页凑够）。")
+MARK_READ_OPT = typer.Option(False, "--mark-read", help="读完把这一类的未读数清零（和网页上点开一样）。默认只读，不动未读状态。")
+
+# B 站 clears a feed's unread count when its first page is requested without a cursor.
+# A cursor that lies in the future returns the same newest page and leaves the count alone.
+_PEEK_ID = 2**62
 
 _BV_RE = re.compile(r"/video/(BV[0-9A-Za-z]{10})")
 
@@ -82,8 +88,16 @@ async def _collect(
     cursor: str | None,
     limit: int,
     convert: Callable[[dict, int | None], dict],
+    mark_read: bool = False,
+    unread: int | None = None,
 ) -> dict[str, Any]:
+    """Page through a msgfeed list. Unless `mark_read`, the first page is read through a
+    future cursor so B 站 keeps the unread count. Cursor pages of replies / @ carry no
+    `last_view_at`; then the newest `unread` items are the new ones."""
     last_id, last_time = _parse_cursor(cursor)
+    first_page = cursor is None
+    if first_page and not mark_read:
+        last_id, last_time = _PEEK_ID, int(time.time()) + 86400
     items: list[dict] = []
     last_view_at = None
     is_end = False
@@ -100,6 +114,9 @@ async def _collect(
         if is_end:
             break
     items = items[:limit]
+    if first_page and not last_view_at and unread is not None:
+        for i, item in enumerate(items):
+            item["is_new"] = i < unread
     # If we trimmed the page, resume after the last item we actually returned.
     next_cursor = None
     if items and not (is_end and len(items) < limit):
@@ -194,22 +211,30 @@ async def _unread(cred) -> dict[str, int]:
     return {name: data.get(k, 0) for k, name in UNREAD_KEYS.items()}
 
 
-async def _replies(cred, cursor: str | None, limit: int) -> dict[str, Any]:
+async def _counts_if_peeking(cred, cursor: str | None, mark_read: bool, unread: int | None, key: str) -> int | None:
+    if unread is not None or mark_read or cursor:
+        return unread
+    return (await _unread(cred))[key]
+
+
+async def _replies(cred, cursor: str | None, limit: int, mark_read: bool = False, unread: int | None = None) -> dict[str, Any]:
     def convert(r, lva):
         n = _notice(r, "reply_time", lva, is_comment=True)
         n["_ts"] = r.get("reply_time")
         return n
 
-    return await _collect(lambda i, t: session.get_replies(cred, last_reply_id=i, reply_time=t), cursor, limit, convert)
+    unread = await _counts_if_peeking(cred, cursor, mark_read, unread, "replies")
+    return await _collect(lambda i, t: session.get_replies(cred, last_reply_id=i, reply_time=t), cursor, limit, convert, mark_read, unread)
 
 
-async def _mentions(cred, cursor: str | None, limit: int) -> dict[str, Any]:
+async def _mentions(cred, cursor: str | None, limit: int, mark_read: bool = False, unread: int | None = None) -> dict[str, Any]:
     def convert(r, lva):
         n = _notice(r, "at_time", lva, is_comment=(r.get("item") or {}).get("type") == "reply")
         n["_ts"] = r.get("at_time")
         return n
 
-    return await _collect(lambda i, t: session.get_at(cred, last_id=i, at_time=t), cursor, limit, convert)
+    unread = await _counts_if_peeking(cred, cursor, mark_read, unread, "mentions")
+    return await _collect(lambda i, t: session.get_at(cred, last_id=i, at_time=t), cursor, limit, convert, mark_read, unread)
 
 
 def _like(raw: dict[str, Any], last_view_at: int | None) -> dict[str, Any]:
@@ -236,13 +261,14 @@ def _like(raw: dict[str, Any], last_view_at: int | None) -> dict[str, Any]:
     }
 
 
-async def _likes(cred, cursor: str | None, limit: int) -> dict[str, Any]:
+async def _likes(cred, cursor: str | None, limit: int, mark_read: bool = False) -> dict[str, Any]:
     async def fetch(last_id, like_time):
         data = await session.get_likes(cred, last_id=last_id, like_time=like_time)
         total = data.get("total") or {}
         return {**total, "last_view_at": (data.get("latest") or {}).get("last_view_at")}
 
-    return await _collect(fetch, cursor, limit, _like)
+    # likes keep last_view_at on cursor pages, and their unread count counts likes, not items
+    return await _collect(fetch, cursor, limit, _like, mark_read)
 
 
 async def _system(cred, limit: int) -> list[dict[str, Any]]:
@@ -269,31 +295,31 @@ def notifications() -> None:
 
 
 @app.command()
-def replies(cursor: Optional[str] = CURSOR_OPT, limit: int = LIMIT_OPT) -> None:
-    """收到的评论回复（新的在前）。每条都附带可直接执行的 reply_with 回复命令。"""
+def replies(cursor: Optional[str] = CURSOR_OPT, limit: int = LIMIT_OPT, mark_read: bool = MARK_READ_OPT) -> None:
+    """收到的评论回复（新的在前）。每条都附带可直接执行的 reply_with 回复命令。默认不清未读数。"""
 
     async def body():
-        return await _replies(config.require_credential(), cursor, limit)
+        return {**await _replies(config.require_credential(), cursor, limit, mark_read), "marked_read": mark_read and not cursor}
 
     run(body)
 
 
 @app.command()
-def mentions(cursor: Optional[str] = CURSOR_OPT, limit: int = LIMIT_OPT) -> None:
-    """@ 我的消息（新的在前）。出现在评论里的 @ 附带 reply_with 回复命令。"""
+def mentions(cursor: Optional[str] = CURSOR_OPT, limit: int = LIMIT_OPT, mark_read: bool = MARK_READ_OPT) -> None:
+    """@ 我的消息（新的在前）。出现在评论里的 @ 附带 reply_with 回复命令。默认不清未读数。"""
 
     async def body():
-        return await _mentions(config.require_credential(), cursor, limit)
+        return {**await _mentions(config.require_credential(), cursor, limit, mark_read), "marked_read": mark_read and not cursor}
 
     run(body)
 
 
 @app.command()
-def likes(cursor: Optional[str] = CURSOR_OPT, limit: int = LIMIT_OPT) -> None:
-    """收到的赞（新的在前）：谁赞了你的哪条评论 / 视频 / 动态，同一内容的多个赞会合并成一条。"""
+def likes(cursor: Optional[str] = CURSOR_OPT, limit: int = LIMIT_OPT, mark_read: bool = MARK_READ_OPT) -> None:
+    """收到的赞（新的在前）：谁赞了你的哪条评论 / 视频 / 动态，同一内容的多个赞会合并成一条。默认不清未读数。"""
 
     async def body():
-        return await _likes(config.require_credential(), cursor, limit)
+        return {**await _likes(config.require_credential(), cursor, limit, mark_read), "marked_read": mark_read and not cursor}
 
     run(body)
 
@@ -312,10 +338,14 @@ def system(limit: int = typer.Option(10, "--limit", min=1, max=50, help="最多�
 
 
 @app.command()
-def inbox(limit: int = typer.Option(5, "--limit", min=1, max=20, help="每类最多返回几条新消息。")) -> None:
+def inbox(
+    limit: int = typer.Option(5, "--limit", min=1, max=20, help="每类最多返回几条新消息。"),
+    keep_unread: bool = typer.Option(False, "--keep-unread", help="只看不清：回复、@、赞的未读数保持不变，下次还会出现。"),
+) -> None:
     """一次看完所有新消息：未读数，以及新的回复、@、赞、系统通知和未读私信的内容。适合 Agent 每轮开始时调用。
 
-    注意：和在网页上点开通知一样，读取后 B 站会把这些消息标为已读，未读数随之清零。
+    注意：和在网页上点开通知一样，读取后 B 站会把回复、@、赞标为已读，未读数随之清零；
+    加 --keep-unread 则不清。系统通知和私信在这里只读不清（私信用 `bili dm read <uid> --mark-read` 标已读）。
     """
 
     async def body():
@@ -323,18 +353,19 @@ def inbox(limit: int = typer.Option(5, "--limit", min=1, max=20, help="每类最
 
         cred = config.require_credential()
         counts = await _unread(cred)
-        result: dict[str, Any] = {"unread": counts, "total": sum(counts.values())}
+        mark = not keep_unread
+        result: dict[str, Any] = {"unread": counts, "total": sum(counts.values()), "marked_read": mark}
 
         def fresh(section: dict[str, Any], n: int) -> list[dict[str, Any]]:
             # lists are newest first and the unread count says how many are new
             return (section.get("items") or [])[: min(n, limit)]
 
         if counts["replies"]:
-            result["replies"] = fresh(await _replies(cred, None, min(counts["replies"], limit)), counts["replies"])
+            result["replies"] = fresh(await _replies(cred, None, min(counts["replies"], limit), mark, counts["replies"]), counts["replies"])
         if counts["mentions"]:
-            result["mentions"] = fresh(await _mentions(cred, None, min(counts["mentions"], limit)), counts["mentions"])
+            result["mentions"] = fresh(await _mentions(cred, None, min(counts["mentions"], limit), mark, counts["mentions"]), counts["mentions"])
         if counts["likes"]:
-            result["likes"] = fresh(await _likes(cred, None, min(counts["likes"], limit)), counts["likes"])
+            result["likes"] = fresh(await _likes(cred, None, min(counts["likes"], limit), mark), counts["likes"])
         if counts["system"]:
             result["system"] = await _system(cred, min(counts["system"], limit))
         if counts["private_messages"]:
