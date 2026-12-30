@@ -37,6 +37,7 @@ LIMITS: dict[str, tuple[int, int]] = {
     # B 站 throttles interactive components harder than plain danmaku (36703 within a minute).
     "interact": (30, 20),
     "dm": (10, 20),
+    "askb": (20, 30),
     "video_like": (5, 60),
     "favorite": (5, 60),
     "coin": (10, 5),

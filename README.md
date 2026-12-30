@@ -227,6 +227,8 @@ bili mcp install --yes      # 写入配置（先备份为 .bak，只改 bili-cli
 | `bili upload chapters show / set / clear` | 分段章节 |
 | `bili me show / stats / set-sign / set-name / set-avatar` | 个人资料、创作中心数据 |
 | `bili data overview / trend / audience / fans / active-hours / videos / video / diagnose` | 数据中心：累计与昨日增量、30 天趋势、观众画像、粉丝、粉丝活跃时间（24 小时 / 星期分布 + 大盘对比）、稿件数据表、单稿诊断（性别 / 年龄 / 兴趣标签 / 3 秒退出率 / 封面点击倍数 / 播转粉率 / 同类分位） |
+| `bili askb ask "问题" --new` / `bili askb ask "追问" --thread <id>` | 创作中心「问问小B」（实验性，官方白名单内测）。会留下非公开对话记录；适合自己账号和话题分析，不支持全站视频搜索。AI 回答仅供参考，精确数字用 `bili data`。 |
+| `bili askb threads` / `bili askb history <id>` | 列对话 / 看最近消息，不标已读。支持 `--limit` 和至少 4 位的唯一 ID 前缀。提问默认等 150 秒（`--timeout` 可调），超时请先看历史，别重发。 |
 | `bili asr setup local / setup cloud / status / use` | 语音转写引擎 |
 | `bili skills install / uninstall / status / show` | 把技能装进 Agent |
 | `bili mcp serve / install / uninstall` | MCP 服务与客户端配置 |
@@ -253,6 +255,7 @@ bili mcp install --yes      # 写入配置（先备份为 .bak，只改 bili-cli
 | `rate_limited` | 7 | 操作过于频繁，按 `retry_after` 等待 |
 | `network_error` | 8 | 网络错误 |
 | `login_pending` / `login_expired` | 9 / 10 | 二维码未扫 / 已过期 |
+| `busy` / `not_allowed` | 11 / 12 | 问问小B 正在回答 / 账号未获内测权限 |
 | `api_error` / `internal_error` | 1 | 其他 B 站错误 / bili-cli 自身错误 |
 
 </details>

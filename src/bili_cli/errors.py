@@ -22,6 +22,8 @@ ERROR_TABLE: dict[str, tuple[int, str | None]] = {
     "network_error": (8, "网络错误，检查网络连接或代理后重试。"),
     "login_pending": (9, "二维码尚未被扫描确认，请人类扫码后再运行 `bili auth status --wait 120`。"),
     "login_expired": (10, "二维码已过期，运行 `bili auth login` 重新获取。"),
+    "busy": (11, "对话正在回答，稍后查看历史。"),
+    "not_allowed": (12, "问问小B 是官方白名单内测功能，请等待账号开放权限。"),
 }
 
 # Bilibili response codes -> our error codes

@@ -191,6 +191,19 @@ bili user videos <UID> --order views --size 10   # 同类 UP 的爆款，借鉴�
 
 创作中心数据次日更新：刚发的稿件第二天才有完播率。收藏率明显高于点赞率，通常说明观众觉得“有用、回头再看”。
 
+### 问问小B（`bili askb`，实验性）
+
+创作中心官方白名单内测，适合分析自己账号和话题层面的数据，不能搜索全站视频。回答由 AI 生成，精确数字请用 `bili data` 核对。
+
+```bash
+bili askb ask --new "最近什么选题带来的关注最多？"
+bili askb threads --limit 5
+bili askb ask --thread abcd1234 "这些选题有什么共同点？"
+bili askb history abcd1234 --limit 4
+```
+
+提问会在账号中留下非公开记录，支持 `--dry-run`。`--new` 和 `--thread` 必须二选一；用 `continue_with` 追问，或把示例 ID 换成网页端或命令行对话的完整 ID / 至少 4 位唯一前缀。`--reasoning` 附加小B 返回的思考过程。默认等 150 秒（`--timeout` 可调）；忙碌、断线或超时先查 `history`，不标已读，**不要自动重发**。提问本地限流为间隔 20 秒、每小时最多 30 次。
+
 ### 数据中心（`bili data`）
 
 数据中心里 `me stats` / `upload stats` 之外的面板都在这里，都是只读命令：
