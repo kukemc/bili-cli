@@ -229,6 +229,8 @@ bili mcp install --yes      # 写入配置（先备份为 .bak，只改 bili-cli
 | `bili data overview / trend / audience / fans / active-hours / videos / video / diagnose` | 数据中心：累计与昨日增量、30 天趋势、观众画像、粉丝、粉丝活跃时间（24 小时 / 星期分布 + 大盘对比）、稿件数据表、单稿诊断（性别 / 年龄 / 兴趣标签 / 3 秒退出率 / 封面点击倍数 / 播转粉率 / 同类分位） |
 | `bili askb ask "问题" --new` / `bili askb ask "追问" --thread <id>` | 创作中心「问问小B」（实验性，官方白名单内测）。会留下非公开对话记录；适合自己账号和话题分析，不支持全站视频搜索。AI 回答仅供参考，精确数字用 `bili data`。 |
 | `bili askb threads` / `bili askb history <id>` | 列对话 / 看最近消息，不标已读。支持 `--limit` 和至少 4 位的唯一 ID 前缀。提问默认等 150 秒（`--timeout` 可调），超时请先看历史，别重发。 |
+| `bili askb suggest` / `rename <id> "新标题"` / `stop <id>` / `delete <id> --yes` | 看推荐问题、改名、请求停止回答、永久删除。写操作可 `--dry-run`。回答中的图表和链接等放在 `cards`，过大时标 `truncated`。 |
+| `bili askb files <id> [--link <ref>]` | 列产出记录或只取临时链接，不下载。支持 `--purpose preview` 和 `download`（默认），链接过期后重新获取。 |
 | `bili asr setup local / setup cloud / status / use` | 语音转写引擎 |
 | `bili skills install / uninstall / status / show` | 把技能装进 Agent |
 | `bili mcp serve / install / uninstall` | MCP 服务与客户端配置 |

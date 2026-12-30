@@ -204,6 +204,14 @@ bili askb history abcd1234 --limit 4
 
 提问会在账号中留下非公开记录，支持 `--dry-run`。`--new` 和 `--thread` 必须二选一；用 `continue_with` 追问，或把示例 ID 换成网页端或命令行对话的完整 ID / 至少 4 位唯一前缀。`--reasoning` 附加小B 返回的思考过程。默认等 150 秒（`--timeout` 可调）；忙碌、断线或超时先查 `history`，不标已读，**不要自动重发**。提问本地限流为间隔 20 秒、每小时最多 30 次。
 
+`bili askb suggest` 返回首页推荐问题和 `ask_with`。视频卡保留 `preset` 和 `bvid`，但命令只发问题文本，不附带网页的视频上下文。回答里的 `cards` 包含图表、链接等，图表的 `point_count` 是截断前的数据点数。默认省略纯查数工具的结果，单卡超过约 3 KB 时标 `truncated: true`；`--raw` 保留查数结果且不截断。
+
+对话 ID 最多查最近 500 条。`bili askb rename <id> "新标题"` 改名，`bili askb stop <id>` 请求停止生成。`bili askb delete <id>` 先返回标题和确认命令；删除不可恢复，确认后再加 `--yes`。三者支持 `--dry-run`，共用 3 秒间隔、每小时 60 次的限额。
+
+`bili askb files <id>` 列出产出记录，`bili askb files <id> --link <ref>` 只取临时链接（`--purpose preview` 预览，默认 `download`），不下载文件。`expires_at` 和 `thumbnail_expires_at` 是毫秒时间戳。链接含签名，不要公开；过期后用 `link_with` 重新获取。
+
+回答里出现 `files` 时，用每条的 `link_with` 取链接；`ask` 只列本次新增，`history` 列对话的全部产出。遇到 `detail.reason=busy` 时先看 `history_with`，只有明确要中断时才运行 `stop_with`；不要自动重发或停止。
+
 ### 数据中心（`bili data`）
 
 数据中心里 `me stats` / `upload stats` 之外的面板都在这里，都是只读命令：

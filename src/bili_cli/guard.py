@@ -38,6 +38,7 @@ LIMITS: dict[str, tuple[int, int]] = {
     "interact": (30, 20),
     "dm": (10, 20),
     "askb": (20, 30),
+    "askb_manage": (3, 60),
     "video_like": (5, 60),
     "favorite": (5, 60),
     "coin": (10, 5),

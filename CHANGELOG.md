@@ -5,7 +5,8 @@
 ## [Unreleased]
 
 ### Added
-- `bili askb ask / threads / history`：实验性接入创作中心「问问小B」（官方白名单内测），支持新建、追问和查看网页端对话。提问支持 `--dry-run`，超时不重发。
+- `bili askb ask / threads / history / suggest / rename / stop / delete`：实验性接入创作中心「问问小B」（官方白名单内测），可提问、追问、查看回答卡片和推荐问题、管理对话。写操作支持 `--dry-run`，删除需 `--yes`，提问超时不重发。
+- `bili askb files <id>`：列产出记录，`--link <ref>` 只返回临时预览或下载链接，不下载文件。
 - `bili upload video --hide-in-space`：投稿时打开网页投稿页的「在个人空间-投稿中隐藏」（提交字段 `space_hidden`，1 隐藏 / 2 显示）。稿件照常公开、能被推荐和搜到，只是不占空间的投稿栏。竖屏视频加上它就是 B 站的「动态视频」（动态里显示“发布了动态视频”、卡片带“动态视频”角标），网页端没有单独发动态视频的入口，用这个就行。`bili upload edit --hide-in-space/--show-in-space` 改已投稿件；不传时编辑会保留稿件原来的设置；`bili upload status` 多了 `hidden_in_space`。
 - `bili user coins <UID|昵称>`：对方在主页公开的最近投币（视频、投了几个币、投币时间），输出不含 IP 属地。
 - `bili user favs <UID|昵称>`：对方公开的收藏夹（夹名、视频数）；私有收藏夹任何输出（包括 `--raw`）都不列出，不展开夹内视频。
