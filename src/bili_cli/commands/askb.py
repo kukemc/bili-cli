@@ -274,7 +274,9 @@ def history(
         for row in rows[-limit:]:
             parts = (row.get("content") or {}).get("parts") or []
             text = "".join(part.get("text") or "" for part in parts if part.get("type") == "text")
-            messages.append({"role": row.get("role"), "time": row.get("createdAt"), "text": text})
+            # 问问小B stores the asker's turns as "signal"
+            role = "user" if row.get("role") == "signal" else row.get("role")
+            messages.append({"role": role, "time": row.get("createdAt"), "text": text})
         return {"thread_id": tid, "messages": messages, "busy": bool(snapshot.get("activeRunId")),
                 "has_more": bool(snapshot.get("hasMore")) or len(rows) > limit}
 

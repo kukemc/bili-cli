@@ -178,7 +178,7 @@ def test_history(server):
         {"role": "assistant", "createdAt": "now", "content": {"parts": [
         {"type": "text", "text": "A"}, {"type": "reasoning", "text": "hidden"}, {"type": "text", "text": "B"}]}}]}
     data = invoke("history", "abcd1", "--limit", "2")
-    assert data["messages"] == [{"role": "signal", "time": None, "text": "问题"},
+    assert data["messages"] == [{"role": "user", "time": None, "text": "问题"},
                                 {"role": "assistant", "time": "now", "text": "AB"}]
     assert data["has_more"]
     assert server.closed and server.calls == ["threads", "threads", "subscribe"]
