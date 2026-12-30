@@ -126,7 +126,7 @@ def test_status_does_not_renew_when_the_new_cookies_could_not_be_saved(monkeypat
 
 def test_credential_writable_probes_for_real_and_leaves_nothing_behind(tmp_path):
     assert config.credential_writable() is None
-    assert not config.credential_path().with_suffix(".tmp").exists()
+    assert list(config.credential_path().parent.glob("*.tmp")) == []
 
 
 @pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="needs POSIX permissions and a non-root user")

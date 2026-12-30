@@ -79,7 +79,8 @@ def credential_writable() -> str | None:
 
     Checked by writing for real: permission bits miss sandboxes, read-only mounts and full disks.
     """
-    tmp = credential_path().with_suffix(".tmp")
+    # its own name, so two concurrent runs never delete each other's credential.tmp
+    tmp = credential_path().with_name(f".write-probe-{os.getpid()}.tmp")
     try:
         tmp.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text("{}", encoding="utf-8")
