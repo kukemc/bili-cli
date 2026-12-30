@@ -39,11 +39,16 @@ def _client():
     return client
 
 
+def _denied(**detail):
+    return BiliError("api_error", "问问小B 是官方白名单内测功能，该账号尚未获得权限。",
+                     hint="请等待账号开放权限。", detail={"reason": "not_allowed", **detail})
+
+
 def _status(response: httpx.Response) -> None:
     # Don't put a URL containing csrf in an HTTPStatusError.
     status = response.status_code
     if status == 403:
-        raise BiliError("not_allowed", "账号没有问问小B 权限。")
+        raise _denied()
     if not response.is_success:
         code = {401: "auth_expired", 412: "risk_control", 429: "rate_limited"}.get(status, "network_error")
         raise BiliError(code, f"问问小B 返回 HTTP {status}。")
@@ -59,7 +64,7 @@ def _data(response: httpx.Response) -> dict:
         raise BiliError("api_error", "问问小B 返回格式异常。")
     code = doc.get("code")
     if code in (-403, 403, 20980):
-        raise BiliError("not_allowed", "账号没有问问小B 权限。")
+        raise _denied(bili_code=code)
     if code:
         raise BiliError(BILI_CODE_MAP.get(code, "api_error"), doc.get("message") or f"问问小B 错误 {code}。",
                         detail={"bili_code": code})
@@ -103,8 +108,7 @@ async def _resolve(client, prefix: str) -> str:
     if len(prefix) < 4:
         raise BiliError("invalid_argument", "对话 ID 至少需要 4 位。")
     matches = {}
-    page = 0
-    while True:
+    for page in range(5):
         data = await _page(client, page)
         for row in data.get("threads", []):
             tid = row["id"]
@@ -114,7 +118,9 @@ async def _resolve(client, prefix: str) -> str:
                 matches[tid] = row.get("title")
         if not data.get("hasMore") or not data.get("threads"):
             break
-        page += 1
+    else:
+        if not matches:
+            raise BiliError("not_found", "未找到该对话。", hint="只查了最近 500 个对话，请给完整 ID。")
     if not matches:
         raise BiliError("not_found", "未找到该对话。", hint="用 bili askb threads 查看对话 ID。")
     if len(matches) > 1:
@@ -157,10 +163,15 @@ def _history_hint(tid):
     return f"不要重复发送，稍后用 bili askb history {tid} 查看回答。"
 
 
+def _busy(tid):
+    return BiliError("api_error", "该对话正在回答。", hint=_history_hint(tid),
+                     detail={"reason": "busy", "history_with": f"bili askb history {tid}"})
+
+
 async def _exchange(client, tid, question, reasoning, timeout):
     async with _subscribe(client, tid, timeout) as (history, events):
         if history.get("activeRunId"):
-            raise BiliError("busy", "该对话正在回答。", hint=_history_hint(tid))
+            raise _busy(tid)
         offset = datetime.now().astimezone().utcoffset()
         options = {
             "memory": {"thread": {"id": tid, "title": question[:30]}},
@@ -171,15 +182,15 @@ async def _exchange(client, tid, question, reasoning, timeout):
             json={"resourceId": "", "threadId": tid, "message": question, "ifIdle": {"streamOptions": options}},
         )
         if receipt.status_code == 409:
-            raise BiliError("busy", "该对话正在回答。", hint=_history_hint(tid))
+            raise _busy(tid)
         try:
             data = _data(receipt)
         except BiliError as exc:
-            if exc.code in ("network_error", "api_error"):
+            if exc.code in ("network_error", "api_error") and not exc.detail.get("reason"):
                 exc.hint = _history_hint(tid)
             raise
         if data.get("accepted") is False:
-            raise BiliError("busy", "该对话未接受新问题。", hint=_history_hint(tid))
+            raise _busy(tid)
         run_id = data.get("runId")
         if not data.get("accepted") or not run_id:
             raise BiliError("api_error", "无法确认问题是否已发送。", hint=_history_hint(tid))
@@ -223,11 +234,11 @@ def ask(
             raise BiliError("invalid_argument", "问题不能为空。")
         async with _client() as client:
             tid = str(uuid.uuid4()) if new else await _resolve(client, thread)
-            if output.settings.dry_run:
-                return {"dry_run": True, "new": new, "thread_id": tid, "message": question}
             profile = _data(await client.get(f"{API}/user/profile"))
             if not profile.get("in_allowlist"):
-                raise BiliError("not_allowed", "账号不在问问小B 官方内测白名单。")
+                raise _denied()
+            if output.settings.dry_run:
+                return {"dry_run": True, "new": new, "thread_id": tid, "message": question}
             guard.check("askb")
             start = time.monotonic()
             try:

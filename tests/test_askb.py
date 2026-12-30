@@ -140,16 +140,33 @@ def test_answer(server, flags, tmp_path):
 def test_busy(server, active):
     server.snapshot["activeRunId"] = "running" if active else None
     server.receipt = {"accepted": False}
-    err = invoke("ask", "问题", "--thread", TID, error="busy")
+    err = invoke("ask", "问题", "--thread", TID, error="api_error")
+    assert err["detail"] == {"reason": "busy", "history_with": f"bili askb history {TID}"}
     assert server.calls.count("send-message") == int(not active) and server.closed
     assert f"history {TID}" in err["hint"]
 
 
+@pytest.mark.parametrize("dry", [False, True])
 @pytest.mark.parametrize("profile", [{"data": {"in_allowlist": False}}, {"code": -403}])
-def test_denied(server, profile):
+def test_denied(server, profile, dry):
     server.profile = profile
-    invoke("ask", "问题", "--new", error="not_allowed")
+    err = invoke("ask", "问题", "--new", error="api_error", dry=dry)
+    assert err["detail"]["reason"] == "not_allowed" and "白名单" in err["message"]
+    if "code" in profile:
+        assert err["detail"]["bili_code"] == -403
     assert server.calls == ["profile"]
+
+
+def test_page_cap(server):
+    server.pages = [server.pages[0]] * 6
+    err = invoke("history", "ffff", error="not_found")
+    assert server.calls == ["threads"] * 5 and "500" in err["hint"]
+
+
+def test_send_denied(server):
+    server.receipt = httpx.Response(403)
+    err = invoke("ask", "问题", "--new", error="api_error")
+    assert err["detail"]["reason"] == "not_allowed" and "权限" in err["hint"]
 
 
 def test_timeout_no_resend(server, tmp_path):
@@ -169,7 +186,7 @@ def test_uncertain_receipt(server):
 
 def test_preview(server, tmp_path):
     assert invoke("ask", "问题", "--new", dry=True)["message"] == "问题"
-    assert not server.calls and not (tmp_path / "audit.log").exists()
+    assert server.calls == ["profile"] and not (tmp_path / "audit.log").exists()
 
 
 def test_history(server):

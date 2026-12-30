@@ -14,9 +14,9 @@
 | `network_error` | 8 | 网络错误 | 读操作稍后重试；`askb ask` 先查历史，不要自动重发 |
 | `login_pending` | 9 | 二维码还没扫 / 没确认 | 等人类扫码后再 `bili auth status --wait 120` |
 | `login_expired` | 10 | 二维码过期 | 重新 `bili auth login` |
-| `busy` | 11 | 问问小B 正在回答 | 稍后用 `bili askb history <id>` 查看 |
-| `not_allowed` | 12 | 问问小B 官方白名单内测 | 等待账号开放权限 |
 | `api_error` | 1 | 其他 B 站错误（`detail.bili_code` 为原始代码） | 看 `message`；不确定就告诉用户 |
 | `internal_error` | 1 | bili-cli 自身 bug | 告诉用户，附上完整输出 |
+
+问问小B 的 `api_error`：`detail.reason=busy` 请稍后用 `bili askb history <id>` 查看，不重发；`not_allowed` 请等待官方开放内测权限。
 
 `detail.bili_code` 是 B 站的原始错误码，例如 12015（需要验证码）、12051（重复评论被判刷屏）、21007（私信过长）。

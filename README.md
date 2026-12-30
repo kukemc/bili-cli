@@ -255,8 +255,9 @@ bili mcp install --yes      # 写入配置（先备份为 .bak，只改 bili-cli
 | `rate_limited` | 7 | 操作过于频繁，按 `retry_after` 等待 |
 | `network_error` | 8 | 网络错误 |
 | `login_pending` / `login_expired` | 9 / 10 | 二维码未扫 / 已过期 |
-| `busy` / `not_allowed` | 11 / 12 | 问问小B 正在回答 / 账号未获内测权限 |
 | `api_error` / `internal_error` | 1 | 其他 B 站错误 / bili-cli 自身错误 |
+
+问问小B 返回 `api_error` 时，`detail.reason=busy` 请稍后用 `bili askb history <id>` 查看，`not_allowed` 请等待官方开放内测权限。
 
 </details>
 
