@@ -149,17 +149,16 @@ def test_resolve_errors(server, prefix, code):
     assert set(server.calls) <= {"threads"}
 
 
-@pytest.mark.parametrize("flags", [[], ["--reasoning"]])
-def test_answer(server, flags, tmp_path):
+def test_answer(server, tmp_path):
     server.events = [event("text-delta", "other", text="错"), event("finish", "other"),
                      event("reasoning-delta", text="思"), event("reasoning-delta", text="考"),
                      event("tool-call", toolName="stats"), event("tool-call", toolName="stats"),
                      event("tool-call", "other", toolName="wrong"), event("text-delta", text="乙"), *server.events]
-    data = invoke("ask", "问题", "--thread", "ABCD4", *flags)
+    data = invoke("ask", "问题", "--thread", "ABCD4")
     assert server.calls == ["threads", "threads", "profile", "list", "subscribe", "send-message", "followups", "messages", "list"]
     assert data["thread_id"] == OTHER and data["run_id"] == "ours"
     assert data["answer"] == "乙甲" and data["tools"] == {"stats": 2} and data["followups"] == ["然后呢？"]
-    assert data.get("reasoning") == ("思考" if flags else None)
+    assert "reasoning" not in data  # 服务端目前只发空的思考事件，不输出
     assert "问题" not in (tmp_path / "audit.log").read_text()
     invoke("ask", "问题", "--new", error="rate_limited")
     assert server.calls.count("send-message") == 1

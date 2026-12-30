@@ -221,7 +221,7 @@ async def _receipt(client, tid, response):
         raise
 
 
-async def _exchange(client, tid, question, reasoning, timeout):
+async def _exchange(client, tid, question, timeout):
     async with _subscribe(client, tid, timeout) as (history, events):
         if history.get("activeRunId"):
             raise _busy(tid)
@@ -240,7 +240,7 @@ async def _exchange(client, tid, question, reasoning, timeout):
             raise BiliError("api_error", "无法确认问题是否已发送。", hint=_history_hint(tid))
         # The write has happened, even if the answer times out. Don't log the conversation.
         guard.record("askb", {"thread_id": tid}, {"run_id": run_id})
-        answer, thoughts, tools = [], [], Counter()
+        answer, tools = [], Counter()
         async for event in events:
             if event.get("type") == "error" and event.get("runId") in (None, run_id):
                 raise await _rejected(client, tid, event.get("payload") or event)
@@ -249,8 +249,6 @@ async def _exchange(client, tid, question, reasoning, timeout):
             kind, payload = event.get("type"), event.get("payload") or {}
             if kind == "text-delta":
                 answer.append(payload.get("text") or "")
-            elif kind == "reasoning-delta" and reasoning:
-                thoughts.append(payload.get("text") or "")
             elif kind == "tool-call" and payload.get("toolName"):
                 tools[payload["toolName"]] += 1
             elif kind == "finish" and (payload.get("stepResult") or {}).get("reason") == "error":
@@ -258,8 +256,6 @@ async def _exchange(client, tid, question, reasoning, timeout):
             elif kind == "finish":
                 result = {"thread_id": tid, "run_id": run_id, "answer": "".join(answer), "tools": dict(tools),
                           "continue_with": f'bili askb ask --thread {tid[:8]} "<追问>"'}
-                if reasoning:
-                    result["reasoning"] = "".join(thoughts)
                 return result, payload.get("messageId")
         raise BiliError("network_error", "回答结束前连接断开。", hint=_history_hint(tid))
 
@@ -337,7 +333,6 @@ def ask(
     question: str = typer.Argument(..., help="问题（会保存到账号的非公开对话历史）。"),
     new: bool = typer.Option(False, "--new", help="新建对话。"),
     thread: Optional[str] = typer.Option(None, "--thread", help="继续对话：完整 ID 或至少 4 位的唯一前缀。"),
-    reasoning: bool = typer.Option(False, "--reasoning", help="附上小B 返回的思考过程。"),
     timeout: int = typer.Option(150, "--timeout", min=1, help="等待回答的秒数；超时不会重发。"),
 ) -> None:
     """向问问小B 提问。--new 与 --thread 必须二选一。"""
@@ -357,7 +352,7 @@ def ask(
             before = [] if new else await _optional_files(client, tid)
             start = time.monotonic()
             try:
-                result, message_id = await asyncio.wait_for(_exchange(client, tid, question, reasoning, timeout), timeout)
+                result, message_id = await asyncio.wait_for(_exchange(client, tid, question, timeout), timeout)
             except (asyncio.TimeoutError, httpx.TimeoutException) as exc:
                 raise BiliError("network_error", "等待问问小B 回答超时。", hint=_history_hint(tid),
                                 detail={"thread_id": tid, "timeout": timeout}) from exc
