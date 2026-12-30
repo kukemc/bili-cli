@@ -23,6 +23,7 @@
 - 已知限制：写操作只看 B 站返回成功，不读回确认（B 站对格式不对的排序、不在收藏夹里的视频也可能返回成功）；一次批量复制 / 移动在本地限流里算 1 次；收藏夹相关的 B 站错误码还没有单独映射，统一是 `api_error`。
 
 ### Fixed
+- 兼容 typer 0.31：它把参数描述里的 `is_list` 改名为 `is_variadic`，`bili schema` 在 Python 3.11+ 装到新版 typer 时报 `AttributeError`（CI 的 3.11–3.13 和安装器全部失败）。
 - 收藏夹参数既是某个收藏夹的 ID、又是另一个收藏夹的名称时报 `invalid_argument`，不再默默取第一个；`fav-create` 也不接受和已有收藏夹 ID 相同的名称。
 - `bili me favs` / `bili video fav` 的 `default` 判断：B 站用 `attr` 的第 2 位标记非默认收藏夹（第 1 位是私密），原来按 `attr == 0` 判断，私密的默认收藏夹（`attr` 1）被认成普通收藏夹。
 
