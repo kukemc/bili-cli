@@ -223,8 +223,10 @@ def status(
             raise BiliError("not_logged_in", "尚未登录。")
         if not await cred.check_valid():
             raise BiliError("auth_expired", "登录凭证已失效。")
-        refreshed, refresh_error = False, None
-        if cred.has_ac_time_value():
+        refreshed, refresh_error, skipped = False, None, None
+        # Renewing makes Bilibili revoke the old cookies at once, so renew only when the new ones
+        # can be saved; otherwise both sets are lost and the user has to log in again.
+        if cred.has_ac_time_value() and (skipped := config.credential_writable()) is None:
             try:
                 refreshed = await _refresh_cookies(cred)
             except CookiesRefreshException as exc:
@@ -233,6 +235,9 @@ def status(
         if refreshed:
             config.save_credential(cred)
         result = {"logged_in": True, "user": await _self_info(cred), "refreshed": refreshed}
+        if skipped:
+            result["refresh_skipped"] = f"凭证文件 {config.credential_path()} 写不进去（{skipped}），没有续期。"
+            result["hint"] = "续期会让 B 站立刻作废旧 Cookie，写不进新的就会掉登录，所以跳过了；登录目前仍有效。在能写这个目录的环境里运行 `bili auth status` 即可续期。"
         if refresh_error:
             result["refresh_error"] = refresh_error
             result["hint"] = "登录目前仍有效，只是这次没能续期。稍后再运行 `bili auth status`；一直失败的话，等登录过期后用 `bili auth login` 重新扫码。"

@@ -20,6 +20,7 @@ metadata:
 
 ```bash
 bili auth status          # 已登录 → 继续；not_logged_in → 走下面的登录
+# 返回 refresh_skipped：当前环境写不了凭证目录，所以没续期，登录仍有效；不用重新登录
 ```
 
 登录要人类扫码，你不能代劳：

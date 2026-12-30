@@ -29,6 +29,7 @@
 
 ### Fixed
 - 兼容 typer 0.31：它把参数描述里的 `is_list` 改名为 `is_variadic`，`bili schema` 在 Python 3.11+ 装到新版 typer 时报 `AttributeError`（CI 的 3.11–3.13 和安装器全部失败）。
+- `bili auth status` 不再在写不了凭证文件时续期 Cookie。续期会让 B 站立刻作废旧 Cookie，原来新 Cookie 保存失败（只读 home、Agent 沙箱、磁盘满）时两套都丢了，表现为隔几天就掉登录。现在续期前先真实写一次凭证目录，写不进去就跳过续期，返回 `refresh_skipped` 说明原因，登录保持有效。
 - 收藏夹参数既是某个收藏夹的 ID、又是另一个收藏夹的名称时报 `invalid_argument`，不再默默取第一个；`fav-create` 也不接受和已有收藏夹 ID 相同的名称。
 - `bili me favs` / `bili video fav` 的 `default` 判断：B 站用 `attr` 的第 2 位标记非默认收藏夹（第 1 位是私密），原来按 `attr == 0` 判断，私密的默认收藏夹（`attr` 1）被认成普通收藏夹。
 - `bili feed inbox` 的说明原来写读取后所有消息都会被标为已读，实际只清回复、@、赞；系统通知和私信在 inbox 里一直是只读不清。
