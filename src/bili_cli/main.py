@@ -89,7 +89,8 @@ def _type_name(p: Any) -> str:
     if hasattr(p, "type"):
         return p.type.name
     d = p.type_descriptor
-    if d.is_list:
+    # typer 0.31 renamed is_list to is_variadic
+    if d.is_variadic if hasattr(d, "is_variadic") else d.is_list:
         # 旧版对多值参数报的是元素类型。必须先于 is_ranged / is_path 判断：
         # Python 3.10 里 isinstance(list[str], type) 为真，typer 的那两个判断会在 issubclass 上崩。
         args = typing.get_args(d.annotation)
