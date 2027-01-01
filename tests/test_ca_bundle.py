@@ -47,6 +47,8 @@ def test_no_extra_bundle_leaves_env_alone(env):
 def test_explicit_env_wins(env, monkeypatch):
     monkeypatch.setenv("CURL_CA_BUNDLE", "C:/already/here.pem")
     assert ca_bundle.install_ca_bundle() == "C:/already/here.pem"
+    # httpx must use the same bundle as curl_cffi
+    assert os.environ.get("SSL_CERT_FILE") == "C:/already/here.pem"
 
 
 def test_explicit_ssl_cert_file_is_not_overwritten(env, monkeypatch):
@@ -126,3 +128,26 @@ def test_certifi_becoming_newer_triggers_a_remerge(env, monkeypatch):
 def test_missing_extra_file_is_ignored(env, monkeypatch):
     monkeypatch.setenv("BILI_CLI_CA_BUNDLE", str(env / "nope.pem"))
     assert ca_bundle.install_ca_bundle() is None
+
+
+def test_importing_bili_cli_installs_the_bundle(tmp_path):
+    """The real entry point: a fresh interpreter that imports bili_cli must end up with both env vars set."""
+    import subprocess
+    import sys
+
+    extra = tmp_path / "extra.pem"
+    extra.write_text(CERT_B, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k not in ("CURL_CA_BUNDLE", "SSL_CERT_FILE")}
+    env["BILI_CLI_HOME"] = str(tmp_path / "state")
+    env["BILI_CLI_CA_BUNDLE"] = str(extra)
+
+    code = (
+        "import os, bili_cli\n"
+        "print(os.environ.get('CURL_CA_BUNDLE', ''))\n"
+        "print(os.environ.get('SSL_CERT_FILE', ''))\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=60)
+    assert out.returncode == 0, out.stderr
+    curl_bundle, ssl_file = out.stdout.strip().splitlines()[-2:]
+    assert curl_bundle.endswith(ca_bundle.MERGED_NAME)
+    assert ssl_file == curl_bundle

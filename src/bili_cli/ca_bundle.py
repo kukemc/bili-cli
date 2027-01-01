@@ -24,6 +24,8 @@ def install_ca_bundle() -> str | None:
     merged = merged_bundle_path()
     current = os.environ.get("CURL_CA_BUNDLE")
     if current and Path(current) != merged:      # the user pointed curl at their own bundle
+        # httpx ignores CURL_CA_BUNDLE; point it at the same bundle so both stacks trust the same store
+        os.environ.setdefault("SSL_CERT_FILE", current)
         return current
     extra = extra_bundle()
     if extra is None:
@@ -31,7 +33,13 @@ def install_ca_bundle() -> str | None:
     try:
         if _stale(merged, extra):
             merged.parent.mkdir(parents=True, exist_ok=True)
-            merged.write_text(merge(certifi_path(), extra), encoding="utf-8")
+            text = merge(certifi_path(), extra)
+            tmp = merged.with_name(f"{merged.name}.{os.getpid()}.tmp")
+            try:
+                tmp.write_text(text, encoding="utf-8")
+                os.replace(tmp, merged)     # atomic: a concurrent process never reads a half-written file
+            finally:
+                tmp.unlink(missing_ok=True)
     except OSError:
         # A read-only state dir must not break every command; libcurl just keeps the default store.
         return None
