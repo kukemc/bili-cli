@@ -8,7 +8,9 @@
 bili feed inbox --limit 5
 ```
 
-返回 `unread`（各类未读数）以及新的 `replies`、`mentions`、`likes`、`system`、`private_messages`。读取后 B 站会把它们标为已读，所以**一轮只调用一次**，并把结果记在你自己的上下文里。
+返回 `unread`（各类未读数）以及新的 `replies`、`mentions`、`likes`、`system`、`private_messages`。读取后 B 站会把回复、@、赞标为已读，所以**一轮只调用一次**，并把结果记在你自己的上下文里。
+
+用户只是想看看、不希望红点被清掉时，用 `bili feed inbox --keep-unread`。单独的 `bili feed replies / mentions / likes` 默认就不清未读，加 `--mark-read` 才清。
 
 - 回复评论：每条 `replies` / `mentions` 都带 `reply_with`，例如
   `bili comment reply BV1xx411c7mD 3176… --root 3147… "<回复内容>"`。只替换 `<回复内容>`，不要改 ID。

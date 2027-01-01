@@ -198,8 +198,8 @@ bili mcp install --yes      # 写入配置（先备份为 .bak，只改 bili-cli
 | `bili me fav-sort / fav-sort-videos` | 调整收藏夹之间的顺序；调整收藏夹里视频的顺序 |
 | `bili video frames` | 抽帧并拼总览图：默认用进度条缩略图（快、免 ffmpeg），`-q hd` 精确帧；`--danmaku` 每帧附弹幕反应，`--peaks N` 在弹幕最密集的 N 个时刻取帧 |
 | `bili video transcribe` | 语音转文字，格式同字幕，结果缓存 |
-| `bili feed inbox` | 一次看完所有新消息（读取后 B 站标为已读） |
-| `bili feed replies / mentions / likes / system / notifications` | 回复、@、赞、系统通知、未读数 |
+| `bili feed inbox` | 一次看完所有新消息（读取后 B 站把回复、@、赞标为已读；`--keep-unread` 只看不清） |
+| `bili feed replies / mentions / likes / system / notifications` | 回复、@、赞、系统通知、未读数（默认不清未读，`--mark-read` 才清） |
 | `bili feed recommend / timeline` | 首页推荐、关注动态（`--type video` 只看新投稿，`--up` 只看一个人） |
 | `bili user follow / unfollow / following / followers` | 关注、取关；我（或别人）的关注和粉丝列表；看别人仅前 5 页，不返回 `next_with` |
 | `bili user block / unblock / blocked` | 拉黑、解除拉黑、我的黑名单（应对骚扰） |
