@@ -74,6 +74,22 @@ def save_credential(cred: Credential) -> None:
     _write_private(credential_path(), data)
 
 
+def credential_writable() -> str | None:
+    """Try the write save_credential would do; return why it fails, or None when it works.
+
+    Checked by writing for real: permission bits miss sandboxes, read-only mounts and full disks.
+    """
+    # its own name, so two concurrent runs never delete each other's credential.tmp
+    tmp = credential_path().with_name(f".write-probe-{os.getpid()}.tmp")
+    try:
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text("{}", encoding="utf-8")
+        tmp.unlink()
+    except OSError as exc:
+        return f"{type(exc).__name__}: {exc}"
+    return None
+
+
 def load_credential() -> Credential | None:
     data = _read_json(credential_path())
     if not data or not data.get("sessdata"):

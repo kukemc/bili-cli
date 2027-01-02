@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import time
 
 import pytest
@@ -104,3 +105,34 @@ def test_failed_refresh_keeps_a_valid_login_and_is_not_called_a_bug(monkeypatch)
     assert out["logged_in"] is True and out["refreshed"] is False
     assert "correspondPath" in out["refresh_error"] and "bili auth login" in out["hint"]
     assert config.load_credential().sessdata == "old"
+
+
+def test_status_does_not_renew_when_the_new_cookies_could_not_be_saved(monkeypatch):
+    # renewing revokes the old cookies at once; with no way to save the new ones the login would be lost
+    config.save_credential(Credential(sessdata="old", bili_jct="j", dedeuserid="1", ac_time_value="r"))
+    monkeypatch.setattr(config, "credential_writable", lambda: "PermissionError: denied")
+    called = []
+
+    async def refresh(cred):
+        called.append(cred)
+        return True
+
+    out = _status(monkeypatch, refresh)
+    assert called == []
+    assert out["logged_in"] is True and out["refreshed"] is False
+    assert "PermissionError" in out["refresh_skipped"]
+    assert config.load_credential().sessdata == "old"
+
+
+def test_credential_writable_probes_for_real_and_leaves_nothing_behind(tmp_path):
+    assert config.credential_writable() is None
+    assert list(config.credential_path().parent.glob("*.tmp")) == []
+
+
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="needs POSIX permissions and a non-root user")
+def test_credential_writable_reports_a_directory_it_cannot_write(isolated_home):
+    isolated_home.chmod(0o500)  # read-only, like a sandboxed or read-only home
+    try:
+        assert "PermissionError" in config.credential_writable()
+    finally:
+        isolated_home.chmod(0o700)
