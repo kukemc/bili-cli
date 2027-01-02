@@ -594,3 +594,31 @@ def diagnose(
         return {"size": size, "items": items, "note": LAG_NOTE + " 封面点击率 B 站每次返回的绝对值会变，这里只给「相对同类中位的倍数」和同类分位。"}
 
     run(body)
+
+
+@app.command("video-trend")
+def video_trend(target: str = typer.Argument(..., help="自己的稿件：BV 号、av 号或视频链接。")) -> None:
+    """发稿后 48 小时的分时播放曲线：每小时新增播放量（页面上“发稿后48小时播放量趋势”的那条曲线）。"""
+
+    async def body():
+        wanted = parse_video_id(target)
+        cred = config.require_credential()
+        data = await _own(cred, "/x/web/data/archive_diagnose/trend", {**wanted, "type": "play"}) or {}
+        if output.settings.raw:
+            return data
+        info = await _own(cred, "/x/web/data/v3/archive/view", wanted) or {}
+        points = [
+            {"time": iso_time(p.get("date_key")), "plays": num(p.get("total_inc"))}
+            for p in (data.get("hour_realtime_tendency") or [])
+            if p.get("total_inc") is not None
+        ]
+        return {
+            "bvid": wanted.get("bvid") or info.get("bvid"),
+            "title": info.get("title"),
+            "published": iso_time(info.get("pubtime")),
+            "updated_at": iso_time(data.get("update_time")),
+            "points": points,
+            "note": "发稿后 48 小时的分时播放曲线：每小时新增播放量（实时趋势，和页面「发稿后48小时播放量趋势」一致）。",
+        }
+
+    run(body)

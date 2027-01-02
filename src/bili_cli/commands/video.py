@@ -7,6 +7,7 @@ metadata, subtitles, danmaku and the AI summary.
 from __future__ import annotations
 
 import asyncio
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,7 +17,7 @@ from bilibili_api import comment, video
 
 from .. import config, output
 from ..errors import BiliError, from_exception
-from ..runtime import http_client, iso_time, parse_video_id, run
+from ..runtime import http_client, iso_time, parse_video_id, run, web_client
 
 app = typer.Typer(help="读取视频信息、字幕、弹幕与 AI 总结。", no_args_is_help=True)
 
@@ -83,6 +84,69 @@ def stats(video_id: str = VIDEO_ARG) -> None:
         return {"bvid": data.get("bvid"), "title": data.get("title"), "stat": _stat(data.get("stat") or {})}
 
     run(body)
+
+
+ONLINE_URL = "https://api.bilibili.com/x/player/online/total"
+
+
+async def _online_sample(info: dict, pg: dict) -> dict[str, Any]:
+    """What the player's "N 人正在看" badge shows: /x/player/online/total."""
+    async with web_client(referer=f"https://www.bilibili.com/video/{info.get('bvid')}/") as client:
+        resp = await client.get(
+            ONLINE_URL,
+            params={
+                "aid": info.get("aid"),
+                "cid": pg.get("cid"),
+                "bvid": info.get("bvid"),
+                "ts": int(time.time() * 1000),
+            },
+        )
+    resp.raise_for_status()
+    body = resp.json()
+    if body.get("code") != 0:
+        raise BiliError("api_error", f"B 站返回错误 {body.get('code')}：{body.get('message')}")
+    data = body.get("data") or {}
+    return {
+        "bvid": info.get("bvid"),
+        "title": info.get("title"),
+        "page": pg.get("page"),
+        "cid": pg.get("cid"),
+        "watching": data.get("total"),
+        "count": data.get("count"),
+        "show": data.get("show_switch"),
+        "at": iso_time(int(time.time())),
+    }
+
+
+@app.command()
+def online(
+    video_id: str = VIDEO_ARG,
+    page: int = PAGE_OPT,
+    interval: float = typer.Option(0, "--interval", min=0, help="大于 0 时持续采样：每 N 秒输出一行 JSON，直到 Ctrl+C（或采够 --samples 个）。"),
+    samples: int = typer.Option(0, "--samples", min=0, help="配合 --interval：采这么多个样本后退出；0 表示不限。"),
+) -> None:
+    """实时观看人数（播放器里“N 人正在看”的数字）。--interval 可连续采样。"""
+
+    async def body():
+        if samples and interval <= 0:
+            raise BiliError("invalid_argument", "--samples 需要配合 --interval 使用（例如 --interval 5 --samples 12）。")
+        if 0 < interval < 1:
+            raise BiliError("invalid_argument", "--interval 最小 1 秒。")
+        v = _video(video_id)
+        info = await v.get_info()
+        pg = _pick_page(info, page)
+        if interval <= 0:
+            return await _online_sample(info, pg)
+        emitted = 0
+        while True:
+            sample = await _online_sample(info, pg)
+            output.success(sample)
+            emitted += 1
+            if samples and emitted >= samples:
+                return None
+            await asyncio.sleep(interval)
+
+    run(body, deadline=None)
 
 
 @app.command()
