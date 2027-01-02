@@ -37,6 +37,7 @@ bili auth status          # 已登录 → 继续；not_logged_in → 走下面�
 | 刷视频找内容 | `bili feed recommend --unseen`、`bili hot popular --unseen`、`bili hot search`、`bili search video <关键词>` |
 | 看懂一个视频 | `bili video watch <BV>`（信息 + AI 总结 + 全文 + 热评 + 弹幕高能时刻 + 画面总览图，一次拿全；总览图每帧下方是观众对这个画面的弹幕反应） |
 | 看观众在哪儿反应最大 | `bili video danmaku <BV> --peaks 5`；要画面就 `bili video frames <BV> --peaks 5`（`-q hd` 精确帧） |
+| 现在有多少人在看 | `bili video online <BV>`：播放器里“N 人正在看”的数字（`watching` 显示值如 “2000+”，`count` 实际数）；`--interval 5` 连续采样，`--samples N` 采 N 次 |
 | 发评论 / @ 人 / 带图 | `bili comment post <BV> "内容[笑哭]" --at owner --at 昵称 --image a.png` |
 | 找能用的表情 | `bili comment emotes -k 笑`（表情文字直接写进正文） |
 | 看评论里的图片 | `comment list` 的 `images` 给出地址，`bili comment images <url>` 存到本地再看 |
@@ -57,6 +58,7 @@ bili auth status          # 已登录 → 继续；not_logged_in → 走下面�
 | 简介里 @ 人（投稿或改稿） | `--desc "角色设计 @冬冰 " --desc-at 冬冰` |
 | 看自己的数据 | `bili me stats`（账号：播放、涨粉、播放端、超过多少同类 UP）、`bili upload stats <BV>`（单稿：互动率、完播率） |
 | 数据中心 | `bili data overview / trend / audience / fans / active-hours / videos / video / diagnose`（累计与昨日增量、30 天趋势、观众画像、粉丝来源、粉丝活跃时间、稿件表、单稿诊断），用法和复盘套路见 [references/workflows.md](references/workflows.md) |
+| 单稿 48 小时分时播放曲线 | `bili data video-trend <BV>`：发稿后 48 小时每小时新增播放量（对应页面上的「发稿后48小时播放量趋势」）；只能看自己的稿件。|
 | 什么时候发 | `bili data active-hours`：粉丝 24 小时 / 星期的活跃分布、最活跃时段，以及同样时段里大盘占比（`gap_percent` 正数说明这个点你的粉丝比大盘更活跃）；`recent_upload_slots` 是你最近 5 个稿件的发布时段 |
 | 研究别的 UP 主 | `bili user info <UID|昵称>`、`bili user videos <UID> --order views`（找爆款）/ `-k 系列名` |
 | 看别人主页上有什么 | 按需调用 `bili user coins / favs / bangumi / likes / games / collections / articles <UID|昵称>`；需要总览时显式用 `bili user info <UID|昵称> --sections`（各板块数量 + 前 3 条预览，最多 2 个并发请求）。`hidden: true` 表示未公开（53013 / 22115 / 22118），不要换方式重试；`error` 表示查询失败，如 `risk_control`，应停止并遵循错误处理建议；空预览表示公开但无数据。导航数量不反映隐私，失败见 `sections_error.navnum`。`--raw --sections` 仅附加原始 `navnum`，不展开预览。关注 / 粉丝用 `bili user following / followers [UID|昵称]`：看别人仅前 5 页（含 `--raw`），不返回 `next_with`，超出返回 `invalid_argument`，不要批量采集；看自己不受页数限制，按解析后的 UID 判断身份。投稿的 `items` 保持接口排序与分页，第一页置顶 / 代表作单列在 `pinned`（带 `label`）。 |
