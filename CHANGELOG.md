@@ -5,6 +5,14 @@
 ## [Unreleased]
 
 ### Added
+- `bili upload video --uploader auto|multipart|upos`（**默认 auto**：没传 `--line`/`--lines` 时走新的 multipart，传了线路就走旧的 upos）：新的 B 站网页版上传通道——`/upload/multipart/new` 拿 `uri`/`upload_token`/`biz_id`(=cid)/`chunk_size`(10 MiB) → 每片 `…/part` 拿签名 CDN URL（优先 Alibaba 的 `jscs-luffy-upcdnalia`）→ PUT（记下 ETag）→ `…/complete` 合片 → 原来的 `add/v3` 提交。老的 upos 多线路通道保留为 `--uploader upos`，`--lines` / `--stall-timeout` 等只对它生效。实测：563.8 MB 经 alia 7 分 43 秒 0 失败（页面同一套接口）；小文件私有投稿端到端成功。
+- 投稿不再自动测速：`upload video` 默认按 **ws → qn → bldsa** 的顺序尝试（`bda2` 只在你显式指定时才会用），`--lines "ws,qn"` 可以改顺序，证书/连接类错误会自动换下一条线；`bldsa` 的节点由 DNS 随机分配，所以这条线默认重试 3 次。
+- 卡住检测：`--stall-timeout`（默认 60 秒）内没有任何分片完成，就放弃当前线路换下一条；`--total-timeout` 管整个上传。每次尝试的线路、真实上传节点和 IP、分片数都会写进任务文件。
+- 后台投稿：`upload video … --background` 立刻返回任务号，上传过程不受调用方超时（MCP 140 秒、终端断开）影响；`upload job <id>` / `upload jobs` 查看状态、线路、IP、已传分片、bvid。任务文件在 `<state>/jobs/<id>.json`。
+- 防重复投稿：同一个文件 + 标题正在上传、或 24 小时内已经投过，会直接拒绝（`--force` 跳过）；同一时间只允许一个上传任务（pid 锁，进程死了会自动解除）。只有全部分 P 上传完成后才提交稿件，中途换线只在本地重传，不会提交两次。
+- `upload video --probe`：只跑线路和分片、**不提交**，用来测线路是否可用（不会产生稿件）。
+- `upload edit --add-tag`：在现有标签后追加，保留活动话题；原来的 `--tag` 仍是整体替换。
+- MCP 新增 `upload_start`（后台投稿，返回任务号）和 `upload_job`（查进度）两个工具。
 - 支持额外的 CA 证书：设 `BILI_CLI_CA_BUNDLE` 指向一个 PEM（或把 `cacert-bili.pem` 放进配置目录 `config.home()`），bili-cli 启动时把它和 certifi 合并成一份，再交给 libcurl（`CURL_CA_BUNDLE`）和 httpx（`SSL_CERT_FILE`），证书校验保持开启。合并文件在配置目录里，certifi 升级或那张 PEM 更新后会自动重新合并；用户自己设过的变量不会被覆盖。用于 certifi 补不全证书链的场景：部分 upos 上传边缘节点只发叶子证书，Windows 上杀软（AVG / Kaspersky 等）的 HTTPS 扫描会用自己的根证书重签——这两种都会让 `upload` 报 `curl: (60) unable to get local issuer certificate`，现在这个错误也会在 hint 里提示这个开关。
 - `bili upload video --hide-in-space`：投稿时打开网页投稿页的「在个人空间-投稿中隐藏」（提交字段 `space_hidden`，1 隐藏 / 2 显示）。稿件照常公开、能被推荐和搜到，只是不占空间的投稿栏。竖屏视频加上它就是 B 站的「动态视频」（动态里显示“发布了动态视频”、卡片带“动态视频”角标），网页端没有单独发动态视频的入口，用这个就行。`bili upload edit --hide-in-space/--show-in-space` 改已投稿件；不传时编辑会保留稿件原来的设置；`bili upload status` 多了 `hidden_in_space`。
 - `bili user coins <UID|昵称>`：对方在主页公开的最近投币（视频、投了几个币、投币时间），输出不含 IP 属地。
